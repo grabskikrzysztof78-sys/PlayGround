@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>PKP: Poland Express</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23f4edda' stroke='%23d52b32' stroke-width='5'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-size='22' font-family='Arial' font-weight='bold' fill='%23d52b32'%3EPKP%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main id="gameShell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brandMark">PKP</div>
+        <div><strong>POLAND EXPRESS</strong><span>IC 2046</span></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>PASSENGERS</span><strong id="passengers">0</strong></div>
+        <div class="stat"><span>DISTANCE</span><strong id="distance">0 km</strong></div>
+        <div class="stat speed"><span>SPEED</span><strong id="speed">120</strong><small> km/h</small></div>
+      </div>
+    </header>
+
+    <section id="gameArea">
+      <canvas id="gameCanvas"></canvas>
+      <div class="routeLabel"><span id="routeCity">WARSZAWA</span><i>▸</i><b id="nextCity">KRAKÓW</b></div>
+      <div id="startScreen" class="overlay">
+        <div class="ticket">
+          <div class="ticketTop"><span>PKP INTERCITY</span><strong>1 CLASS</strong></div>
+          <h1>POLAND<br><em>EXPRESS</em></h1>
+          <p>Switch tracks, collect passengers and reach Kraków before the line closes.</p>
+          <button id="startBtn">START JOURNEY <span>→</span></button>
+          <div class="controlsHint"><kbd>←</kbd><kbd>→</kbd> or <b>tap left / right</b></div>
+        </div>
+      </div>
+      <div id="gameOver" class="overlay hidden">
+        <div class="ticket gameOverTicket">
+          <span class="eyebrow">JOURNEY REPORT</span>
+          <h2 id="endTitle">TERMINUS REACHED</h2>
+          <p id="endText"></p>
+          <button id="restartBtn">RUN AGAIN <span>↻</span></button>
+        </div>
+      </div>
+      <div id="pauseBadge" class="pauseBadge hidden">PAUSED</div>
+    </section>
+
+    <footer class="controls">
+      <button id="leftBtn" class="switchBtn" aria-label="Move left">←</button>
+      <div class="trackStatus"><span id="statusDot"></span><b id="statusText">LINE CLEAR</b></div>
+      <button id="rightBtn" class="switchBtn" aria-label="Move right">→</button>
+    </footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
