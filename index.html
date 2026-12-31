@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Redline Tram</title>
+  <style>
+    :root { --ink:#172035; --cream:#f5efe2; --red:#b92d35; --gold:#f6c84b; }
+    * { box-sizing:border-box; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#8b9fa5; font-family:Arial,Helvetica,sans-serif; }
+    canvas { display:block; width:100%; height:100%; touch-action:none; }
+    .hud { position:absolute; inset:0; pointer-events:none; color:white; text-shadow:0 2px 7px #0008; }
+    .top { position:absolute; top:18px; left:20px; right:20px; display:flex; justify-content:space-between; align-items:flex-start; }
+    .brand { font-weight:900; letter-spacing:.12em; font-size:14px; }
+    .brand b { display:block; font-size:30px; letter-spacing:-.04em; color:#fff; }
+    .stats { display:flex; gap:8px; }
+    .pill { min-width:92px; padding:9px 12px 8px; border:1px solid #ffffff55; border-radius:10px; background:#182230cc; backdrop-filter:blur(8px); text-align:right; }
+    .pill span { display:block; font-size:9px; letter-spacing:.15em; text-transform:uppercase; opacity:.75; }
+    .pill strong { font-size:18px; }
+    .speed { position:absolute; left:22px; bottom:24px; width:104px; height:104px; border:2px solid #ffffff66; border-radius:50%; background:#17212dbb; display:grid; place-items:center; }
+    .speed:before { content:""; position:absolute; inset:10px; border:1px dashed #ffffff55; border-radius:50%; }
+    .speed div { text-align:center; position:relative; }
+    .speed strong { display:block; font-size:25px; line-height:1; }
+    .speed span { font-size:9px; letter-spacing:.14em; }
+    .controls { position:absolute; right:20px; bottom:22px; display:flex; gap:10px; pointer-events:auto; }
+    .control { width:66px; height:66px; border:1px solid #ffffff55; border-radius:50%; background:#17212dc8; color:white; font-size:26px; cursor:pointer; backdrop-filter:blur(8px); }
+    .control:active { background:#b92d35dd; transform:scale(.96); }
+    .stop { border-radius:16px; width:74px; font-size:12px; font-weight:800; letter-spacing:.08em; }
+    .start { position:absolute; inset:0; display:grid; place-items:center; pointer-events:auto; background:linear-gradient(90deg,#15202aaa,#15202a30); }
+    .card { width:min(420px,calc(100% - 40px)); padding:28px; border:1px solid #ffffff55; border-radius:18px; background:#17212de8; color:white; text-align:center; backdrop-filter:blur(12px); box-shadow:0 20px 60px #0005; }
+    .card h1 { margin:0 0 6px; font-size:42px; letter-spacing:-.05em; }
+    .card p { margin:0 0 20px; color:#dde3e7; }
+    .card button { border:0; border-radius:10px; padding:14px 24px; background:var(--gold); color:#172035; font-weight:900; letter-spacing:.08em; cursor:pointer; }
+    .toast { position:absolute; left:50%; bottom:145px; transform:translateX(-50%) translateY(10px); opacity:0; background:#17212de8; border:1px solid #ffffff44; border-radius:8px; padding:8px 12px; font-size:12px; transition:.25s; white-space:nowrap; }
+    .toast.on { opacity:1; transform:translateX(-50%) translateY(0); }
+    @media(max-width:700px){ .brand b{font-size:22px}.stats{gap:4px}.pill{min-width:70px;padding:7px}.speed{width:82px;height:82px}.controls{right:12px}.control{width:58px;height:58px}.top{left:12px;right:12px}.toast{bottom:130px} }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div class="hud">
+    <div class="top">
+      <div class="brand">CITY LINE<b>TRAM 7</b></div>
+      <div class="stats">
+        <div class="pill"><span>Route</span><strong id="route">7</strong></div>
+        <div class="pill"><span>Next stop</span><strong id="next">420 m</strong></div>
+        <div class="pill"><span>Score</span><strong id="score">0000</strong></div>
+      </div>
+    </div>
+    <div class="speed"><div><strong id="speed">0</strong><span>KM/H</span></div></div>
+    <div class="controls">
+      <button class="control stop" id="brake">STOP</button>
+      <button class="control" id="left" aria-label="Turn left">↖</button>
+      <button class="control" id="right" aria-label="Turn right">↗</button>
+    </div>
+    <div class="toast" id="toast">Stop at the platform</div>
+  </div>
+  <div class="start" id="start">
+    <div class="card">
+      <h1>REDLINE 7</h1>
+      <p>Follow the rails. Stop safely at each platform and complete the route.</p>
+      <button id="play">START SERVICE</button>
+    </div>
+  </div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,DPR=1; function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)} addEventListener('resize',resize);resize();
+let running=false, speed=0, distance=0, score=0, steer=0, stopMode=false, passengers=0, stopTimer=0;
+const stops=[420,820,1230,1680,2100]; let stopIndex=0;
+const keys={}; addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' '){stopMode=!stopMode}});addEvent('keyup');
+function addEvent(n){addEventListener(n,e=>{keys[e.key]=false})}
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1700)}
+document.getElementById('play').onclick=()=>{document.getElementById('start').style.display='none';running=true;toast('Service started')};
+function hold(id,action){const e=document.getElementById(id);e.onpointerdown=e=>{e.prevent(e);action(true)};e.onpointerup=e=>action(false);e.onpointercancel=e=>action(false);e.onpointerleave=e=>action(false)}
+hold('left',v=>keys.ArrowLeft=v);hold('right',v=>keys.ArrowRight=v);document.getElementById('brake').onpointerdown=()=>stopMode=!stopMode;
+function roundRect(x,y,w,h,r,fill){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill()}
+function building(x,y,w,h,color,side){ctx.fillStyle=color;ctx.fillRect(x,y,w,h);ctx.fillStyle='#b8a98f';ctx.fillRect(x,y,w,5);for(let yy=y+28;yy<h+y-18;yy+=42){for(let xx=x+12;xx<x+w-10;xx+=30){ctx.fillStyle=(Math.floor(xx+yy)%3)?'#9bb0b5':'#d9c7a0';ctx.fillRect(xx,yy,16,24);ctx.fillStyle='#1d2b35';ctx.fillRect(xx+3,yy+4,10,17)}}}
+function draw(){ctx.clearRect(0,0,W,H);
+  const horizon=H*.36, roadBottom=H*1.02;
+  // sky
+  let sky=ctx.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,'#8fb4c8');sky.addColorStop(1,'#dce4df');ctx.fillStyle=sky;ctx.fillRect(0,0,W,horizon);
+  // clouds
+  ctx.fillStyle='#eef1eaaa';for(let i=0;i<5;i++){let x=((i*280-distance*.03)% (W+400))-200;ctx.beginPath();ctx.ellipse(x,horizon*.22+i%2*20,80,12,0,0,7);ctx.fill()}
+  // overhead wires
+  ctx.strokeStyle='#40505a';ctx.lineWidth=2;for(let i=0;i<4;i++){let y=horizon*.12+i*18;ctx.beginPath();ctx.moveTo(0,y);ctx.quadraticCurveTo(W*.5,y+32,W,y-10);ctx.stroke()}for(let i=0;i<4;i++){let x=(i*W/3-(distance*.18%(W/3)));ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,horizon*.8);ctx.stroke()}
+  // buildings along sides
+  const segment=(distance*.24)%260;
+  building(-85,horizon*.38, W*.27,horizon*.7,'#718a91');building(W*.77,horizon*.43,W*.32,horizon*.64,'#9a9a88');
+  building(W*.74,horizon*.23,W*.2,horizon*.82,'#a4a68f');building(-10,horizon*.25,W*.22,horizon*.86,'#56646a');
+  // road
+  ctx.fillStyle='#8a918d';ctx.beginPath();ctx.moveTo(W*.28,horizon);ctx.lineTo(W*.72,horizon);ctx.lineTo(W*1.1,roadBottom);ctx.lineTo(-W*.1,roadBottom);ctx.closePath();ctx.fill();
+  // paving texture
+  ctx.strokeStyle='#aeb0a9';ctx.lineWidth=1;for(let y=horizon;y<H;y+=(H-y)*.09+10){let shift=((y-horizon)*.01*distance)%20;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}for(let i=-8;i<14;i++){let x=W*.5+i*55+((distance*.15)%55);ctx.beginPath();ctx.moveTo(W*.5+(i*5),horizon);ctx.lineTo(x,H);ctx.stroke()}
+  // rails
+  ctx.lineWidth=5;ctx.strokeStyle='#26343b';for(let off=-45,side=0;side<2;off+=90,side++){ctx.beginPath();ctx.moveTo(W*.5+off*.12,horizon);ctx.lineTo(W*.5+off,H*1.02);ctx.stroke();ctx.lineWidth=2;ctx.strokeStyle='#d0aa68'}ctx.strokeStyle='#26343b';ctx.lineWidth=5;
+  // sleepers
+  for(let i=0;i<18;i++){let z=((i*70+distance*.8)%1260)/1260;let y=horizon+(H-horizon)*z*z;let w=20+(H-horizon)*z*.18;ctx.strokeStyle='#2d3435';ctx.beginPath();ctx.moveTo(W*.5-w*2.2,y);ctx.lineTo(W*.5+w*2.2,y);ctx.stroke()}
+  // tram
+  const carY=H*.56, carW=Math.min(W*.38,330), carH=carW*.48, tx=W*.5-steer*22;
+  ctx.save();ctx.translate(tx,carY);ctx.rotate(steer*.015);
+  roundRect(-carW*.5,0,carW,carH,12,'#8e242b');roundRect(-carW*.46,-carH*.42,carW*.92,carH*.48,18,'#b7353d');
+  roundRect(-carW*.43,-carH*.32,carW*.86,carH*.29,10,'#aab5b2');
+  // windows
+  for(let i=-2;i<=2;i++){roundRect(i*carW*.18-carW*.07,-carH*.29,carW*.13,carH*.21,5,i%2?'#9ab0b1':'#6f858a')}
+  // route and lights
+  roundRect(-carW*.19,-carH*.39,carW*.38,18,3,'#d8d0b2');ctx.fillStyle='#25313a';ctx.fillRect(-carW*.08,-carH*.355,carW*.16,8);ctx.fillStyle='#fff6b0';ctx.beginPath();ctx.arc(-carW*.36,carH*.25,carW*.035,0,7);ctx.arc(carW*.36,carH*.25,carW*.035,0,7);ctx.fill();
+  ctx.fillStyle='#d7c0a1';ctx.fillRect(-carW*.48,carH*.78,carW*.96,5);ctx.restore();
+  // trackside poles
+  for(let i=0;i<7;i++){let z=((i*220-distance*.7)%1540)/1540;let y=horizon+(H-horizon)*z*z;let side=i%2?-1:1;let x=W*.5+side*(110+z*W*.28);ctx.strokeStyle='#343e42';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-60-z*100);ctx.stroke();ctx.strokeStyle='#1f2a2d';ctx.beginPath();ctx.moveTo(x,y-60-z*100);ctx.lineTo(W*.5,y-10);ctx.stroke()}
+}
+function update(dt){if(running){if(keys.ArrowLeft||keys.ArrowRight) steer+=( (keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0)-steer)*dt*3;else steer*=.96;
+  if(stopMode){speed=Math.max(0,speed-dt*18)}else{speed=Math.min(38,speed+dt*7)}
+  if(stopMode&&speed<3){distance+=speed*dt*.28}else distance+=speed*dt*.28;
+  document.getElementById('speed').textContent=Math.round(speed);
+  let rem=stops[stopIndex]-distance;if(rem<0){stopIndex++;passengers+=8;score+=100;toast('Stop complete  +100');if(stopIndex>=stops.length){running=false;toast('Route complete!');document.getElementById('start').style.display='grid';document.querySelector('.card h1').textContent='ROUTE COMPLETE';document.querySelector('.card p').textContent=`Great service! ${passengers} passengers carried.`;document.getElementById('play').textContent='RIDE AGAIN'}}
+  document.getElementById('next').textContent=(Math.max(0,rem)|0)+' m';document.getElementById('score').textContent=String(score).padStart(4,'0') }
+}
+let last=performance.now();function loop(t){let dt=Math.min(.033,(t-last)/1000);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script>
+</body>
+</html>
